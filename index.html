@@ -284,7 +284,7 @@ function people(){
   v.forEach((x,i)=>{const tr=row('td',[x.n,x.year||'',x.rank||'',x.cccd,x.phone]);
    if(!$('admin').hidden){const inp=el('input');inp.value=x.rank||'';inp.style.minWidth='6em';inp.setAttribute('aria-label','Hạng thi đấu của '+x.n);
     inp.onchange=()=>{const val=inp.value.trim();if($('admin').hidden||!val){inp.value=x.rank||'';return}
-     if(!r.vdv)r.vdv=v;x.rank=val;save('info',JSON.stringify(info))};
+     if(!r.vdv)r.vdv=v;x.rank=val;save('info',JSON.stringify(info));window.saveRank?.(r)};
     tr.children[2].replaceChildren(inp)}if(!i){const td=el('td',r.name);td.rowSpan=v.length;tr.prepend(td)}t.append(tr)})});
  $('people').replaceChildren(t,el('small',$('admin').hidden?'Mở ổ khóa quản trị để sửa hạng thi đấu.':'Bấm vào ô hạng thi đấu để sửa.'));
 }
@@ -495,11 +495,12 @@ const app=initializeApp({apiKey:"AIzaSyCvZoQ4hT-hIFOX53Gq-5Hji2DAxUqyHy0",authDo
 const db=getFirestore(app),auth=getAuth(app);
 const key=n=>'t_'+encodeURIComponent(low(n)).replace(/\./g,'%2E');
 const ref=(c,n)=>doc(db,c,key(n));
-let names=[],draws=[],cfg={},adminSubs=[],isAdmin=false;
+let pub=[],names=[],draws=[],cfg={},adminSubs=[],isAdmin=false;
 const why=e=>e.code==='permission-denied'?'Máy chủ từ chối. Kiểm tra lại thông tin hoặc luật bảo mật.':'Chưa kết nối được máy chủ, hãy thử lại.';
 function paintAll(){
  if(busy)return;
  const num=cfg.num||4;
+ if(!isAdmin)info=pub.map(d=>({name:d.name,vdv:d.vdv||[]}));else backfill();
  if(document.activeElement!==$('num'))$('num').value=num;
  caps=(cfg.caps||[]).slice();
  const sorted=[...draws].sort((a,b)=>(a.at?.toMillis?.()??Infinity)-(b.at?.toMillis?.()??Infinity));
@@ -512,7 +513,10 @@ const watch=(target,fn)=>onSnapshot(target,s=>{fn(s);paintAll()},e=>say(why(e)))
 $('list').readOnly=true;info=[];codes=Object.create(null);
 {const l=load('lastreg');if(l){const r=JSON.parse(l);lastKey=low(r.name);codes[lastKey]=r}}
 watch(doc(db,'config','main'),s=>cfg=s.data()||{});
-watch(collection(db,'names'),s=>names=s.docs.map(d=>d.data().name));
+watch(collection(db,'names'),s=>{pub=s.docs.map(d=>d.data());names=pub.map(d=>d.name)});
+const publicInfo=v=>v.map(({n,year,rank})=>({n,year,rank}));
+window.saveRank=r=>Promise.all([setDoc(ref('teams',r.name),{vdv:r.vdv},{merge:true}),setDoc(ref('names',r.name),{vdv:publicInfo(r.vdv)},{merge:true})]).catch(x=>msg(why(x)));
+function backfill(){for(const d of pub){if(d.vdv)continue;const t=info.find(x=>low(x.name)===low(d.name));if(!t||!t.vdv)continue;d.vdv=publicInfo(t.vdv);setDoc(ref('names',d.name),{vdv:d.vdv},{merge:true}).catch(x=>msg(why(x)))}}
 watch(collection(db,'draws'),s=>draws=s.docs.map(d=>d.data()));
 const showLast=()=>{const l=load('lastreg');if(l&&!isAdmin){const r=JSON.parse(l);codes[low(r.name)]=r}};
 
@@ -527,7 +531,7 @@ $('sform').onsubmit=async e=>{
  const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789',code=[...crypto.getRandomValues(new Uint32Array(6))].map(n=>A[n%A.length]).join('');
  const btn=e.submitter;if(btn)btn.disabled=true;tell('Đang đăng ký…');
  try{
-  const b=writeBatch(db);b.set(ref('names',name),{name});b.set(ref('teams',name),{name,vdv});b.set(ref('codes',name),{name,code});await b.commit();
+  const b=writeBatch(db);b.set(ref('names',name),{name,vdv:publicInfo(vdv)});b.set(ref('teams',name),{name,vdv});b.set(ref('codes',name),{name,code});await b.commit();
   save('lastreg',JSON.stringify({name,code}));lastKey=low(name);codes[lastKey]={name,code};
   clearForm();showCode(true);tell('Đã đăng ký đội '+name+'. Mã số bốc thăm: '+code+' (hãy ghi lại).');
  }catch(x){tell(why(x))}
@@ -592,7 +596,7 @@ $('set').onclick=async()=>{
  const typed=$('tname').value.trim(),code=$('tcode').value.trim().toUpperCase();
  if(!typed||!code)return msg('Hãy nhập tên đội và mã số.');
  const name=names.find(n=>low(n)===low(typed))||typed;
- try{const b=writeBatch(db);b.set(ref('names',name),{name});b.set(ref('codes',name),{name,code});await b.commit();$('tname').value=$('tcode').value='';msg('Đã lưu mã của '+name)}catch(x){msg(why(x))}
+ try{const b=writeBatch(db);b.set(ref('names',name),{name},{merge:true});b.set(ref('codes',name),{name,code});await b.commit();$('tname').value=$('tcode').value='';msg('Đã lưu mã của '+name)}catch(x){msg(why(x))}
 };
 $('regs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)deleteDoc(ref('codes',b.getAttribute('aria-label').replace('Xóa mã của ',''))).catch(x=>msg(why(x)))},true);
 </script>
