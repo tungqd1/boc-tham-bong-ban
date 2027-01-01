@@ -113,6 +113,20 @@ select{font:inherit;width:100%;padding:8px;border-radius:8px;background:var(--so
 #codebox{display:grid;gap:6px;text-align:center;border:2px dashed var(--acc);border-radius:12px;padding:10px;overflow-wrap:anywhere}
 #codebox[hidden]{display:none}
 #codebox b{font:800 2rem ui-monospace,monospace;letter-spacing:.15em;color:var(--acc)}
+#ids{height:46px;min-width:58px;flex:none;color:var(--acc)}
+.bar.mid #sbtn{left:10px;right:auto}
+#find{display:grid;gap:8px;border:1px solid var(--edge);border-radius:12px;padding:10px}
+#find[hidden]{display:none}
+.frow{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+#fres,#idlist{overflow-x:auto}
+#fres table,#idlist table{width:100%;border-collapse:collapse}
+#fres th,#fres td,#idlist th,#idlist td{border:1px solid var(--edge);padding:6px 10px;text-align:left}
+#people th,#fres th,#idlist th{text-align:center;vertical-align:middle}
+#people td,#fres td,#idlist td{text-align:left;vertical-align:middle}
+.group h2,#view h2{text-align:center}
+.bar.mid #bone,.bar.mid #bteam{position:static;translate:none;flex:none}
+.frame>.bar.mid{flex-wrap:nowrap;gap:8px}
+.frame>.bar.mid button[aria-pressed=true]{background:var(--acc);color:#fff}
 </style>
 </head>
 <body>
@@ -122,11 +136,15 @@ select{font:inherit;width:100%;padding:8px;border-radius:8px;background:var(--so
 <strong id="total"></strong>
 <div class="numbox"><div id="members" aria-live="polite" hidden></div><div id="gut"><pre id="nums" aria-hidden="true"></pre></div><textarea wrap="off" id="list" rows="14" aria-label="Danh sách đội" placeholder="Mỗi dòng một đội"></textarea></div>
 <button id="imp">Đăng ký online</button>
+<button id="sfile">Nhập file đánh đơn</button>
+<button id="sdraw" hidden></button>
 <button id="mycode" aria-expanded="false">Mã số đăng ký</button>
 <div id="codebox" aria-live="polite" hidden></div>
-<button id="bvdv" aria-pressed="false">Danh sách VĐV</button>
+<button id="bvdv" aria-pressed="false">Danh sách đồng đội</button>
+<button id="bdon" aria-pressed="false">Danh sách đơn</button>
 </div></section>
-<section class="frame"><h2 class="bar mid">BẢNG THI ĐẤU<button id="full" title="Toàn màn hình" aria-label="Toàn màn hình">⛶</button></h2><div class="body">
+<section class="frame"><h2 class="bar mid"><button id="bone" title="Bảng thi đấu đơn" aria-label="Bảng thi đấu đơn" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button><span id="btitle">BẢNG THI ĐẤU ĐỒNG ĐỘI</span><button id="bteam" title="Bảng thi đấu đồng đội" aria-label="Bảng thi đấu đồng đội" aria-pressed="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.500M18 14.500a6 6 0 0 1 3.500 5.500"/></svg></button><button id="sbtn" title="Tìm vận động viên" aria-label="Tìm vận động viên" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button><button id="full" title="Toàn màn hình" aria-label="Toàn màn hình">⛶</button></h2><div class="body">
+<div id="find" hidden><div class="frow"><label>Tên VĐV<input id="fname" autocomplete="off"></label><label>Năm sinh<input id="fyear" inputmode="numeric" maxlength="4" autocomplete="off"></label><label>Hạng thi đấu<select id="frank"></select></label></div><div id="fres" aria-live="polite"></div></div>
 <div id="now" aria-live="polite"></div>
 <div id="out"></div>
 <div id="people" hidden></div>
@@ -149,7 +167,7 @@ select{font:inherit;width:100%;padding:8px;border-radius:8px;background:var(--so
 <button id="reset">🔄 Reset bốc thăm</button>
 <label>Tên đội bóng<input id="tname" autocomplete="off"></label>
 <label>Mã số<input id="tcode" autocomplete="off"></label>
-<div class="saverow"><button id="set" class="ico" title="Lưu" aria-label="Lưu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7"/></svg></button><button id="hide" aria-expanded="true">Ẩn tất cả</button></div>
+<div class="saverow"><button id="set" class="ico" title="Lưu" aria-label="Lưu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7"/></svg></button><button id="hide" aria-expanded="true">Ẩn tất cả</button><button id="ids" title="Mã số các đội đăng ký online">ID</button></div>
 <div id="more">
 <div id="caps"></div>
 <div id="regs"></div>
@@ -180,7 +198,11 @@ const low=t=>t.trim().normalize().toLowerCase();
 const teams=()=>$('list').value.split('\n').map(x=>x.trim()).filter(Boolean);
 let groups=[],codes={},busy=false,caps=[];
 try{const c=JSON.parse(load('caps'));if(Array.isArray(c))caps=c}catch(e){}
-const full=i=>caps[i]>0&&groups[i].length>=caps[i];
+const full=(i,G=groups)=>caps[i]>0&&G[i].length>=caps[i];
+let sgroups=[],bmode='team';
+try{const g=JSON.parse(load('sgroups'));if(Array.isArray(g))sgroups=g}catch(e){}
+const shown=()=>bmode==='single'?sgroups:groups,unit1=()=>bmode==='single'?' VĐV':' đội';
+const boardOf=name=>{for(const G of [groups,sgroups]){const i=G.findIndex(g=>g.some(x=>low(x)===low(name)));if(i>=0)return i}return -1};
 try{codes=Object.assign(Object.create(null),JSON.parse(load('codes')))}catch(e){codes=Object.create(null)}
 const count=()=>Math.max(1,Math.min(32,Math.floor(+$('num').value)||1));
 const drawn=()=>groups.reduce((a,g)=>a+g.length,0);
@@ -200,21 +222,23 @@ function render(fresh){
  if(!drawn())groups=Array.from({length:count()},()=>[]);
  if(drawn())$('num').value=groups.length;
  $('num').disabled=$('admin').hidden;
- $('out').replaceChildren(...groups.map((g,i)=>{
+ if(sgroups.length!==groups.length){const moved=sgroups.splice(groups.length).flat();while(sgroups.length<groups.length)sgroups.push([]);moved.forEach(x=>sgroups.reduce((a,g)=>g.length<a.length?g:a).push(x))}
+ $('out').replaceChildren(...shown().map((g,i)=>{
   const s=el('section'),o=el('ol');s.className='group';
   g.forEach(n=>{const li=el('li',n);if(n===fresh)li.className='new';o.append(li)});
-  s.append(el('h2','Bảng '+letter(i)+' ('+g.length+(caps[i]>0?'/'+caps[i]:' đội')+')'),o);
+  s.append(el('h2','Bảng '+letter(i)+' ('+g.length+(caps[i]>0?'/'+caps[i]:unit1())+')'),o);
   s.tabIndex=0;
   s.onclick=e=>{if(!e.target.closest('details'))show(i)};
   s.onkeydown=e=>{if(e.key==='Enter'&&e.target===s)show(i)};
   if(g.length>1){const d=el('details');d.append(el('summary','Lịch thi đấu vòng tròn'),...schedule(g).map(t=>el('div',t)));s.append(d)}
   return s}));
+ findPlayers();singlesUI();
 }
 function show(i){
- const g=groups[i],o=el('ol'),x=el('button','Đóng');
+ const g=shown()[i],o=el('ol'),x=el('button','Đóng');
  g.forEach(n=>o.append(el('li',n)));
  x.onclick=()=>$('view').close();
- const parts=[el('h2','Bảng '+letter(i)+' - '+g.length+' đội'),g.length?o:el('p','Chưa có đội nào.')];
+ const parts=[el('h2','Bảng '+letter(i)+' - '+g.length+unit1()),g.length?o:el('p','Chưa có'+unit1()+' nào.')];
  if(g.length>1){const d=el('details');d.append(el('summary','Lịch thi đấu vòng tròn'),...schedule(g).map(t=>el('div',t)));parts.push(d)}
  $('view').replaceChildren(...parts,x);$('view').showModal();
 }
@@ -271,11 +295,18 @@ $('reset').onclick=()=>{if(!busy)$('ask').showModal()};
 $('no').onclick=()=>$('ask').close();
 $('yes').onclick=()=>{
  $('ask').close();if(busy)return;
- groups=[];save('groups','[]');$('now').textContent='';say('');render();msg('Đã xóa kết quả.');
+ groups=[];sgroups=[];save('groups','[]');save('sgroups','[]');$('now').textContent='';say('');render();msg('Đã xóa kết quả.');
 };
 $('hide').onclick=()=>{const h=!$('more').hidden;$('more').hidden=h;$('hide').textContent=h?'Hiện tất cả':'Ẩn tất cả';$('hide').setAttribute('aria-expanded',!h)};
 let info=[];try{const v=JSON.parse(load('info'));if(Array.isArray(v))info=v}catch(e){}
+let pview='';
+function singlesTable(){
+ const list=info.filter(r=>r.single);
+ if(!list.length)return $('people').replaceChildren(el('p','Chưa nhập danh sách đánh đơn.'));
+ $('people').replaceChildren(el('strong','Có '+list.length+' VĐV đánh đơn'),table(['STT','Tên VĐV','Năm sinh','Hạng thi đấu','Bảng'],list.map((r,i)=>{const v=r.vdv?.[0]||{},g=boardOf(r.name);return [i+1,r.name,v.year||'',v.rank||'',g<0?'Chưa bốc':letter(g)]})));
+}
 function people(){
+ if(pview==='single')return singlesTable();
  const row=(tag,cells)=>{const tr=el('tr');tr.append(...cells.map(c=>el(tag,c)));return tr};
  const names=teams().map(low),list=info.filter(r=>names.includes(low(r.name)));
  if(!list.length)return $('people').replaceChildren(el('p','Chưa có vận động viên đăng ký.'));
@@ -288,15 +319,136 @@ function people(){
     tr.children[2].replaceChildren(inp)}if(!i){const td=el('td',r.name);td.rowSpan=v.length;tr.prepend(td)}t.append(tr)})});
  $('people').replaceChildren(t,el('small',$('admin').hidden?'Mở ổ khóa quản trị để sửa hạng thi đấu.':'Bấm vào ô hạng thi đấu để sửa.'));
 }
-function showPlayers(on){
- const sec=$('out').closest('section');
- sec.querySelector('h2').firstChild.textContent=on?'DANH SÁCH VĐV':'BẢNG THI ĐẤU';
+// Tìm vận động viên theo tên, năm sinh, hạng (không dấu vẫn tìm được)
+const plain=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().trim().replace(/\s+/g,' ');
+const table=(head,rows)=>{const t=el('table');[head,...rows].forEach((cells,i)=>{const tr=el('tr');tr.append(...cells.map(c=>el(i?'td':'th',c)));t.append(tr)});return t};
+function findPlayers(){
+ if($('find').hidden)return;
+ const names=[...teams(),...singles()].map(low),all=info.filter(r=>names.includes(low(r.name))).flatMap(r=>(r.vdv||[{n:r.players}]).map(v=>({...v,team:r.name})));
+ const ranks=new Map(all.filter(v=>v.rank).map(v=>[plain(v.rank),v.rank])),cur=$('frank').value;
+ if(document.activeElement!==$('frank')){
+  $('frank').replaceChildren(...[['','Tất cả'],...[...ranks].sort((a,b)=>a[1].localeCompare(b[1],'vi'))].map(([v,t])=>{const o=el('option',t);o.value=v;return o}));
+  $('frank').value=ranks.has(cur)?cur:'';
+ }
+ const n=plain($('fname').value),y=$('fyear').value.trim(),k=$('frank').value;
+ if(!n&&!y&&!k)return $('fres').replaceChildren(el('small','Nhập tên, năm sinh hoặc chọn hạng để tìm.'));
+ const hit=all.filter(v=>plain(v.n).includes(n)&&String(v.year||'').startsWith(y)&&(!k||plain(v.rank)===k));
+ if(!hit.length)return $('fres').replaceChildren(el('div','Không tìm thấy vận động viên phù hợp.'));
+ $('fres').replaceChildren(el('strong','Tìm thấy '+hit.length+' VĐV'),table(['Tên VĐV','Năm sinh','Hạng','Đội','Bảng'],hit.map(v=>{const g=boardOf(v.team);return [v.n,v.year||'',v.rank||'',v.team,g<0?'Chưa bốc':letter(g)]})));
+}
+$('sbtn').onclick=()=>{const open=$('find').hidden;$('find').hidden=!open;$('sbtn').setAttribute('aria-expanded',open);if(open){findPlayers();$('fname').focus()}};
+['fname','fyear','frank'].forEach(id=>$(id).addEventListener('input',findPlayers));
+// Nút ID: mã số của các đội đăng ký online (chỉ quản trị)
+$('ids').onclick=()=>{
+ if($('admin').hidden)return;
+ const online=new Set(info.filter(r=>!r.single).map(r=>low(r.name))),list=Object.values(codes).filter(r=>online.has(low(r.name))).sort((a,b)=>a.name.localeCompare(b.name,'vi'));
+ const box=el('div'),x=el('button','Đóng');box.id='idlist';x.onclick=()=>$('view').close();
+ box.append(list.length?table(['STT','Tên đội','Mã số'],list.map((r,i)=>[i+1,r.name,r.code])):el('p','Chưa có đội nào đăng ký online.'));
+ $('view').replaceChildren(el('h2','Mã số đăng ký online ('+list.length+' đội)'),box,x);$('view').showModal();
+};
+// Đánh đơn: nhập file .txt / .docx rồi bốc thăm cả danh sách
+const singles=()=>info.filter(r=>r.single).map(r=>r.name);
+const pending=()=>{const done=new Set(sgroups.flat().map(low));return singles().filter(n=>!done.has(low(n)))};
+function singlesUI(){
+ if(pview==='single')people();
+ const n=pending().length;$('sdraw').hidden=!n;$('sdraw').textContent='Bốc thăm đánh đơn ('+n+' VĐV)'}
+async function docxRows(buf){
+ const v=new DataView(buf);let e=buf.byteLength-22;
+ while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+ if(e<0)throw 0;
+ let p=v.getUint32(e+16,true);
+ for(let i=v.getUint16(e+10,true);i>0;i--){
+  const len=v.getUint16(p+28,true),name=new TextDecoder().decode(new Uint8Array(buf,p+46,len));
+  if(name==='word/document.xml'){
+   const o=v.getUint32(p+42,true),start=o+30+v.getUint16(o+26,true)+v.getUint16(o+28,true);
+   let data=new Blob([new Uint8Array(buf,start,v.getUint32(p+20,true))]).stream();
+   if(v.getUint16(p+10,true))data=data.pipeThrough(new DecompressionStream('deflate-raw'));
+   const xml=new DOMParser().parseFromString(await new Response(data).text(),'application/xml'),W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+   const text=n=>[...n.getElementsByTagNameNS(W,'*')].map(x=>x.localName==='t'?x.textContent:x.localName==='tab'&&x.parentNode.localName==='r'?'\t':x.localName==='br'?'\n':'').join('');
+   const rows=[];
+   for(const b of xml.getElementsByTagNameNS(W,'body')[0].children){
+    if(b.localName==='tbl')for(const tr of b.getElementsByTagNameNS(W,'tr'))rows.push([...tr.getElementsByTagNameNS(W,'tc')].map(text));
+    else if(b.localName==='p')text(b).split('\n').forEach(l=>rows.push(l.split('\t')));
+   }
+   return rows;
+  }
+  p+=46+len+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+ }
+ throw 0;
+}
+function readPlayers(rows){
+ let col={};const out=[],seen=new Set([...teams(),...singles()].map(low));let skipped=0;
+ for(const raw of rows){
+  const c=raw.map(x=>x.trim().replace(/\s+/g,' ')),h=c.map(plain),at=re=>h.findIndex(x=>re.test(x));
+  const head=at(/^(ho (va )?ten|ten( vdv| van dong vien)?|van dong vien|vdv)$/);
+  if(head>=0){col={n:head,year:at(/^nam sinh/),rank:at(/^hang/)};continue}
+  const name=(col.n>=0?c[col.n]||'':c.find(x=>/\p{L}{2}/u.test(x))||'').replace(/^(\d+\s*[.)\-:\/]?|[-•*+])\s*/,'').slice(0,80);
+  if(!name||/^(danh sach|stt\b)/.test(plain(name)))continue;
+  if(seen.has(low(name))){skipped++;continue}
+  seen.add(low(name));out.push({n:name,year:c[col.year]||'',rank:c[col.rank]||'',cccd:'',phone:''});
+ }
+ return {out,skipped};
+}
+window.addSingle=async v=>{
+ info=info.filter(r=>low(r.name)!==low(v.n)).concat({name:v.n,vdv:[v],single:true});save('info',JSON.stringify(info));
+};
+window.drawSingle=async(name,g)=>{sgroups[g].push(name);save('sgroups',JSON.stringify(sgroups))};
+$('sfile').onclick=()=>{
+ if(busy||needAdmin())return;
+ const i=el('input');i.type='file';i.accept='.txt,.docx';
+ i.onchange=async()=>{
+  let found;
+  try{
+   const f=i.files[0],buf=await f.arrayBuffer(),b=new Uint8Array(buf);
+   if(/\.docx$/i.test(f.name))found=readPlayers(await docxRows(buf));
+   else{
+    if(!/\.txt$/i.test(f.name))throw 0;
+    const enc=b[0]===255&&b[1]===254?'utf-16le':b[0]===254&&b[1]===255?'utf-16be':'utf-8';
+    found=readPlayers(new TextDecoder(enc).decode(buf).split(/\r?\n/).map(l=>l.split('\t')));
+   }
+  }catch(e){return say('Không đọc được file. Hãy dùng file .txt (UTF-8) hoặc .docx.')}
+  const {out,skipped}=found,list=el('ol'),ok=el('button','Thêm '+out.length+' VĐV'),no=el('button','Hủy');
+  out.forEach(v=>list.append(el('li',v.n)));ok.disabled=!out.length;no.onclick=()=>$('view').close();
+  ok.onclick=async()=>{
+   ok.disabled=true;let n=0;
+   try{for(const v of out){await window.addSingle(v);n++}say('Đã thêm '+n+' VĐV. Bấm "Bốc thăm đánh đơn" để chia bảng.')}
+   catch(e){say('Mới thêm được '+n+'/'+out.length+' VĐV. Hãy nhập lại file, người đã có sẽ được bỏ qua.')}
+   $('view').close();render();
+  };
+  $('view').replaceChildren(el('h2','Kiểm tra danh sách'),el('p',skipped?'Bỏ qua '+skipped+' tên bị trùng.':'Xem lại trước khi thêm.'),list,ok,no);$('view').showModal();
+ };
+ i.click();
+};
+$('sdraw').onclick=async()=>{
+ if(busy||needAdmin())return;
+ const names=pending();
+ for(let i=names.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[names[i],names[j]]=[names[j],names[i]]}
+ setBoard('single');busy=true;$('sdraw').disabled=$('draw').disabled=true;say('');let n=0;
+ try{
+  for(const name of names){
+   const free=sgroups.map((g,i)=>i).filter(i=>!full(i,sgroups));
+   if(!free.length){say('Các bảng đã đủ số đội, còn '+(names.length-n)+' VĐV chưa bốc.');break}
+   const min=Math.min(...free.map(i=>sgroups[i].length)),ok=free.filter(i=>sgroups[i].length===min),g=ok[Math.random()*ok.length|0];
+   await window.drawSingle(name,g);n++;render(name);$('now').textContent=name+' → Bảng '+letter(g);
+   await new Promise(r=>setTimeout(r,250));
+  }
+  if(n===names.length)say('Đã bốc thăm xong '+n+' VĐV.');
+ }catch(e){say('Bốc thăm bị dừng sau '+n+' VĐV. Bấm lại để bốc tiếp.')}
+ busy=false;$('sdraw').disabled=$('draw').disabled=false;window.repaint?.();render();
+};
+function showPlayers(mode){
+ pview=mode||'';const on=!!pview,sec=$('out').closest('section');
+ $('btitle').textContent=pview==='single'?'DANH SÁCH ĐƠN':on?'DANH SÁCH ĐỒNG ĐỘI':bmode==='single'?'BẢNG THI ĐẤU ĐƠN':'BẢNG THI ĐẤU ĐỒNG ĐỘI';
  $('people').hidden=!on;$('out').hidden=on;$('now').hidden=on;
- $('bvdv').textContent=on?'Quay lại bảng thi đấu':'Danh sách VĐV';$('bvdv').setAttribute('aria-pressed',on);
+ [['bvdv','team','Danh sách đồng đội'],['bdon','single','Danh sách đơn']].forEach(([id,m,t])=>{$(id).textContent=pview===m?'Quay lại bảng thi đấu':t;$(id).setAttribute('aria-pressed',pview===m)});
  if(on){people();sec.scrollIntoView?.({block:'nearest'})}
 }
-$('bvdv').onclick=()=>showPlayers($('people').hidden);
-$('draw').addEventListener('click',()=>showPlayers(false));
+$('bvdv').onclick=()=>showPlayers(pview==='team'?'':'team');
+$('bdon').onclick=()=>showPlayers(pview==='single'?'':'single');
+function setBoard(m){bmode=m;$('bone').setAttribute('aria-pressed',m==='single');$('bteam').setAttribute('aria-pressed',m==='team');$('now').textContent='';showPlayers('');render()}
+$('bone').onclick=()=>{if(!busy)setBoard('single')};
+$('bteam').onclick=()=>{if(!busy)setBoard('team')};
+$('draw').addEventListener('click',()=>{if(!busy)setBoard('team')});
 function addPlayer(){
  const box=el('fieldset');box.style.cssText='display:grid;gap:8px;min-width:0;border:1px solid var(--edge);border-radius:12px';
  box.append(el('legend'));
@@ -328,7 +480,7 @@ $('list').onscroll=()=>{$('nums').scrollTop=$('list').scrollTop;hideMembers()};
 $('list').addEventListener('input',hideMembers);
 $('list').onkeydown=e=>{if(e.key==='Escape')hideMembers()};
 function snapshot(){
- const J=JSON.stringify,d={list:$('list').value,num:$('num').value,groups:J(groups),codes:J(codes),caps:J(caps),info:J(info),titles:J(T),mode:document.documentElement.dataset.theme};
+ const J=JSON.stringify,d={list:$('list').value,num:$('num').value,groups:J(groups),sgroups:J(sgroups),codes:J(codes),caps:J(caps),info:J(info),titles:J(T),mode:document.documentElement.dataset.theme};
  LOOK.forEach(k=>d[k]=$(k).value);
  d.banner=(document.documentElement.style.getPropertyValue('--banner').match(/^url\((data:image\/.*)\)$/)||[])[1]||'';
  return d;
@@ -359,8 +511,9 @@ $('bexp').onclick=async()=>{
 function restore(text){
  const f=JSON.parse(text),d={};
  if(f.app!=='boc-tham-bong-ban')throw 0;
+ f.data.sgroups??='[]';
  for(const k of Object.keys(snapshot())){if(typeof f.data[k]!=='string')throw 0;d[k]=f.data[k]}
- for(const k of ['groups','caps','info','titles'])if(!Array.isArray(JSON.parse(d[k])))throw 0;
+ for(const k of ['groups','sgroups','caps','info','titles'])if(!Array.isArray(JSON.parse(d[k])))throw 0;
  if(!JSON.parse(d.groups).every(Array.isArray))throw 0;
  if(typeof JSON.parse(d.codes)!=='object')throw 0;
  if(d.banner&&!d.banner.startsWith('data:image/'))throw 0;
@@ -396,7 +549,7 @@ $('sform').onsubmit=e=>{
  if(vdv.some(v=>v.cccd&&!/^\d{12}$/.test(v.cccd)))return tell('CCCD phải gồm 12 chữ số.');
  const ids=vdv.map(v=>v.cccd).filter(Boolean);
  if(new Set(ids).size<ids.length)return tell('CCCD của các VĐV đang bị trùng.');
- if(teams().some(n=>low(n)===low(name)))return tell('Tên đội này đã có trong danh sách.');
+ if([...teams(),...info.filter(r=>r.single).map(r=>r.name)].some(n=>low(n)===low(name)))return tell('Tên đội này đã có trong danh sách.');
  $('list').value=[...teams(),name].join('\n');save('list',$('list').value);
  info=info.filter(r=>low(r.name)!==low(name)).concat({name,vdv});save('info',JSON.stringify(info));
  codes[low(name)]={name,code:newCode()};save('codes',JSON.stringify(codes));if(!$('admin').hidden)regs();
@@ -404,6 +557,7 @@ $('sform').onsubmit=e=>{
  render();if(!$('people').hidden)people();clearForm();tell(load('info')===JSON.stringify(info)&&load('list')===$('list').value?'Đã đăng ký và lưu đội '+name+'. Mã số bốc thăm: '+codes[low(name)].code:'Đã thêm đội '+name+' nhưng trình duyệt không cho lưu. Tải lại trang sẽ mất.');
 };
 ['list','num'].forEach(k=>{const v=load(k);if(v)$(k).value=v});
+{const one=new Set(info.filter(r=>r.single).map(r=>low(r.name)));if(one.size){$('list').value=teams().filter(n=>!one.has(low(n))).join('\n');save('list',$('list').value)}}
 $('list').oninput=()=>{save('list',$('list').value);render()};
 $('num').onchange=()=>{
  const n=count();
@@ -417,6 +571,7 @@ $('num').onchange=()=>{
  $('num').value=n;save('num',n);render();capsUI();
 };
 try{const g=JSON.parse(load('groups'));if(Array.isArray(g))groups=g}catch(e){}
+{const one=new Set(singles().map(low));groups.forEach((g,i)=>{const m=g.filter(n=>one.has(low(n)));if(!m.length)return;while(sgroups.length<groups.length)sgroups.push([]);sgroups[i].push(...m);groups[i]=g.filter(n=>!one.has(low(n)))});save('groups',JSON.stringify(groups));save('sgroups',JSON.stringify(sgroups))}
 render();
 
 
@@ -500,12 +655,14 @@ const why=e=>e.code==='permission-denied'?'Máy chủ từ chối. Kiểm tra l�
 function paintAll(){
  if(busy)return;
  const num=cfg.num||4;
- if(!isAdmin)info=pub.map(d=>({name:d.name,vdv:d.vdv||[]}));else backfill();
+ if(!isAdmin)info=pub.map(d=>({name:d.name,vdv:d.vdv||[],single:d.single}));else backfill();
  if(document.activeElement!==$('num'))$('num').value=num;
  caps=(cfg.caps||[]).slice();
  const sorted=[...draws].sort((a,b)=>(a.at?.toMillis?.()??Infinity)-(b.at?.toMillis?.()??Infinity));
- groups=Array.from({length:num},(_,g)=>sorted.filter(d=>d.group===g).map(d=>d.name));
- $('list').value=names.join('\n');
+ const one=new Set([...pub,...info].filter(d=>d.single).map(d=>low(d.name)));
+ $('list').value=names.filter(n=>!one.has(low(n))).join('\n');
+ const split=single=>Array.from({length:num},(_,g)=>sorted.filter(d=>d.group===g&&one.has(low(d.name))===single).map(d=>d.name));
+ groups=split(false);sgroups=split(true);
  if(cfg.titles&&!isAdmin&&JSON.stringify(cfg.titles)!==JSON.stringify(T)){T=cfg.titles.map(t=>({...t}));titles()}
  render();if(!$('people').hidden)people();if(!$('admin').hidden){regs();if(!$('caps').contains(document.activeElement))capsUI()}
 }
@@ -515,6 +672,16 @@ $('list').readOnly=true;info=[];codes=Object.create(null);
 watch(doc(db,'config','main'),s=>cfg=s.data()||{});
 watch(collection(db,'names'),s=>{pub=s.docs.map(d=>d.data());names=pub.map(d=>d.name)});
 const publicInfo=v=>v.map(({n,year,rank})=>({n,year,rank}));
+window.repaint=paintAll;
+window.addSingle=async v=>{
+ const b=writeBatch(db);b.set(ref('names',v.n),{name:v.n,vdv:publicInfo([v]),single:true});b.set(ref('teams',v.n),{name:v.n,vdv:[v],single:true});await b.commit();
+};
+window.drawSingle=async(name,g)=>{
+ let code=codes[low(name)]?.code;
+ if(!code){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';code=[...crypto.getRandomValues(new Uint32Array(6))].map(n=>A[n%A.length]).join('');await setDoc(ref('codes',name),{name,code})}
+ const b=writeBatch(db);b.set(ref('proofs',name),{code});b.set(ref('draws',name),{name,group:g,at:serverTimestamp()});await b.commit();
+ sgroups[g].push(name);
+};
 window.saveRank=r=>Promise.all([setDoc(ref('teams',r.name),{vdv:r.vdv},{merge:true}),setDoc(ref('names',r.name),{vdv:publicInfo(r.vdv)},{merge:true})]).catch(x=>msg(why(x)));
 function backfill(){for(const d of pub){if(d.vdv)continue;const t=info.find(x=>low(x.name)===low(d.name));if(!t||!t.vdv)continue;d.vdv=publicInfo(t.vdv);setDoc(ref('names',d.name),{vdv:d.vdv},{merge:true}).catch(x=>msg(why(x)))}}
 watch(collection(db,'draws'),s=>draws=s.docs.map(d=>d.data()));
@@ -581,9 +748,10 @@ $('lock').onclick=async()=>{
 };
 $('num').onchange=async()=>{
  const num=Math.max(1,Math.min(26,Math.floor(+$('num').value)||1));
- const size=Array.from({length:num},(_,g)=>draws.filter(d=>d.group===g).length);
+ const one=new Set(info.filter(r=>r.single).map(r=>low(r.name)));
+ const sizes=[false,true].map(k=>Array.from({length:num},(_,g)=>draws.filter(d=>d.group===g&&one.has(low(d.name))===k).length));
  try{
-  for(const d of draws.filter(d=>d.group>=num)){const g=size.indexOf(Math.min(...size));size[g]++;await setDoc(ref('draws',d.name),{group:g},{merge:true})}
+  for(const d of draws.filter(d=>d.group>=num)){const size=sizes[+one.has(low(d.name))],g=size.indexOf(Math.min(...size));size[g]++;await setDoc(ref('draws',d.name),{group:g},{merge:true})}
   await push({num},say);
  }catch(x){say(why(x))}
 };
