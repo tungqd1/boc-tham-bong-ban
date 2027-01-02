@@ -150,6 +150,7 @@ tr.hit input{background:#fff;color:#111}
 <strong id="total"></strong>
 <div class="numbox"><div id="members" aria-live="polite" hidden></div><div id="gut"><pre id="nums" aria-hidden="true"></pre></div><textarea wrap="off" id="list" rows="14" aria-label="Danh sách đội" placeholder="Mỗi dòng một đội"></textarea></div>
 <ol id="slist" aria-label="Danh sách đơn" hidden></ol>
+<button id="btc" style="background:#dc2626;border-color:#dc2626;color:#fff;font-weight:700">BTC BỐC THĂM</button>
 <button id="imp">Đăng ký online</button>
 <button id="sfile">NHẬP DANH SÁCH</button>
 <button id="mycode" aria-expanded="false">Mã số đăng ký</button>
@@ -192,6 +193,7 @@ tr.hit input{background:#fff;color:#111}
 <dialog id="view"></dialog>
 <dialog id="ask" aria-labelledby="askt"><strong id="askt">Bạn có chắc chắn reset lại?</strong><button id="yes">Có, reset</button><button id="no" autofocus>Hủy</button></dialog>
 <dialog id="askw" aria-labelledby="askwt" style="width:min(360px,94vw);padding:20px;text-align:center;background:var(--surf);color:var(--text);border:2px solid #dc2626;border-radius:16px"><div style="display:grid;gap:10px"><strong id="askwt">Bạn có chắc chắn muốn xóa TẤT CẢ dữ liệu đã nhập?</strong><span>Toàn bộ đăng ký đơn, đồng đội, mã số và kết quả bốc thăm sẽ bị xóa, không khôi phục được.</span><button id="wyes" style="background:#dc2626;color:#fff">Có, xóa tất cả</button><button id="wno" autofocus>Hủy</button></div></dialog>
+<dialog id="askb" aria-labelledby="askbt" style="width:min(360px,94vw);padding:20px;text-align:center;background:var(--surf);color:var(--text);border:2px solid #dc2626;border-radius:16px"><div style="display:grid;gap:10px"><strong id="askbt">BTC bốc thăm nhanh</strong><span>Bốc cho tất cả người chưa có bảng.</span><button id="bsingle" style="background:#dc2626;color:#fff"></button><button id="bteams" style="background:#dc2626;color:#fff"></button><button id="bno" autofocus>Hủy</button></div></dialog>
 <dialog id="signup" aria-label="Đăng ký online"><form id="sform" style="display:grid;gap:10px">
 <strong>ĐĂNG KÝ ONLINE</strong>
 <div class="seg"><button type="button" id="rsingle" aria-pressed="false">Đánh đơn</button><button type="button" id="rteam" aria-pressed="true">Đồng đội</button></div>
@@ -243,7 +245,7 @@ function render(fresh){
  $('out').replaceChildren(...shown().map((g,i)=>{
   const s=el('section'),o=el('ol');s.className='group';
   g.forEach(n=>{const li=el('li',n);if(n===fresh)li.className='new';o.append(li)});
-  s.append(el('h2','Bảng '+letter(i)+' ('+g.length+((bmode==='single'?scaps:caps)[i]>0?'/'+(bmode==='single'?scaps:caps)[i]:unit1())+')'),o);
+  s.append(el('h2','Bảng '+letter(i)+' ('+g.length+((bmode==='single'?scaps:caps)[i]>0?'/'+(bmode==='single'?scaps:caps)[i]:'')+unit1()+')'),o);
   s.tabIndex=0;
   s.onclick=e=>{if(!e.target.closest('details'))show(i)};
   s.onkeydown=e=>{if(e.key==='Enter'&&e.target===s)show(i)};
@@ -269,14 +271,21 @@ function show(i){
 $('view').onclick=e=>{if(e.target===$('view')){const r=$('view').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('view').close()}};
 function capsUI(){
  const part=(title,G,C,key,unit)=>[el('strong',title),...G.map((g,i)=>{
-  const l=el('label','Bảng '+letter(i)),n=el('input');n.type='number';n.min=1;n.value=C[i]||'';
-  n.onchange=()=>{const v=Math.max(0,Math.floor(+n.value)||0);C[i]=v;n.value=v||'';save(key,JSON.stringify(C));render();
+  const arr=()=>key==='scaps'?scaps:caps;
+  const l=el('label','Bảng '+letter(i)),n=el('input');n.type='number';n.min=1;n.value=C[i]||'';n.dataset.key=key;n.dataset.i=i;
+  n.onchange=()=>{const v=Math.max(0,Math.floor(+n.value)||0);arr()[i]=v;n.value=v||'';save(key,JSON.stringify(arr()));render();
    msg(v&&G[i].length>v?'Bảng '+letter(i)+' đang có '+G[i].length+unit+', nhiều hơn số vừa đặt.':'Đã lưu.')};
   l.append(n);return l})];
  const head=[...part('Bảng đơn: số VĐV tối đa',sgroups,scaps,'scaps',' VĐV'),...part('Bảng đồng đội: số đội tối đa',groups,caps,'caps',' đội')];
  head.forEach(x=>{if(x.tagName==='STRONG')x.style.gridColumn='1/-1'});
  $('caps').replaceChildren(...head);
 }
+// Đọc mọi ô số tối đa đang hiện (điện thoại có thể chưa phát sự kiện change khi bấm Lưu)
+function readCaps(){
+ $('caps').querySelectorAll('input').forEach(n=>{const v=Math.max(0,Math.floor(+n.value)||0);(n.dataset.key==='scaps'?scaps:caps)[n.dataset.i]=v});
+ save('caps',JSON.stringify(caps));save('scaps',JSON.stringify(scaps));
+}
+$('bsave').addEventListener('click',()=>{if(!busy&&!$('admin').hidden){readCaps();render()}},true);
 const say=t=>$('note').textContent=t;
 $('draw').onclick=()=>{
  let name=$('team').value.trim();
@@ -323,20 +332,20 @@ let pview='';
 function singlesTable(){
  const list=info.filter(isS),adm=!$('admin').hidden;
  if(!list.length)return $('people').replaceChildren(el('p','Chưa có VĐV đánh đơn.'));
- $('people').replaceChildren(el('strong','Có '+list.length+' VĐV đánh đơn'),table(['STT','Tên VĐV','Năm sinh','Hạng',...(adm?['CCCD','SĐT']:[]),'Nguồn','Bảng'],list.map((r,i)=>{const v=r.vdv?.[0]||{},g=boardOf(r.name);return [i+1,r.name,v.year||'',v.rank||'',...(adm?[v.cccd||'',v.phone||'']:[]),r.single?'File':'Online',g<0?'Chưa bốc':letter(g)]})));
+ $('people').replaceChildren(el('strong','Có '+list.length+' VĐV đánh đơn'),table(['STT','Tên VĐV','Năm sinh','Hạng',...(adm?['CCCD','SĐT']:[]),'Bảng'],list.map((r,i)=>{const v=r.vdv?.[0]||{},g=boardOf(r.name);return [i+1,r.name,v.year||'',v.rank||'',...(adm?[v.cccd||'',v.phone||'']:[]),g<0?'Chưa bốc':letter(g)]})));
 }
 function people(){
  if(pview==='single')return singlesTable();
  const row=(tag,cells)=>{const tr=el('tr');tr.append(...cells.map(c=>el(tag,c)));return tr};
- const names=teams().map(low),list=info.filter(r=>names.includes(low(r.name)));
+ const names=teams().map(low),list=info.filter(r=>names.includes(low(r.name))).sort((a,b)=>names.indexOf(low(a.name))-names.indexOf(low(b.name)));
  if(!list.length)return $('people').replaceChildren(el('p','Chưa có vận động viên đăng ký.'));
- const t=el('table');t.append(row('th',['Tên đội','Tên VĐV','Năm sinh','Hạng','CCCD','SĐT']));
- list.forEach(r=>{const v=r.vdv||[{n:r.players,cccd:'',phone:r.phone}];
+ const t=el('table');t.append(row('th',['STT','Tên đội','Tên VĐV','Năm sinh','Hạng','CCCD','SĐT','Bảng']));
+ list.forEach((r,stt)=>{const v=r.vdv||[{n:r.players,cccd:'',phone:r.phone}];
   v.forEach((x,i)=>{const tr=row('td',[x.n,x.year||'',x.rank||'',x.cccd,x.phone]);
-   if(!$('admin').hidden){const inp=el('input');inp.value=x.rank||'';inp.style.minWidth='6em';inp.setAttribute('aria-label','Hạng của '+x.n);
+   if(!$('admin').hidden){const inp=el('input');inp.value=x.rank||'';inp.setAttribute('aria-label','Hạng của '+x.n);
     inp.onchange=()=>{const val=inp.value.trim();if($('admin').hidden||!val){inp.value=x.rank||'';return}
      if(!r.vdv)r.vdv=v;x.rank=val;save('info',JSON.stringify(info));window.saveRank?.(r)};
-    tr.children[2].replaceChildren(inp)}if(!i){const td=el('td',r.name);td.rowSpan=v.length;tr.prepend(td)}t.append(tr)})});
+    tr.children[2].replaceChildren(inp)}if(!i){const head=[el('td',stt+1),el('td',r.name)];const g=boardOf(r.name),board=el('td',g<0?'Chưa bốc':letter(g));[...head,board].forEach(td=>td.rowSpan=v.length);tr.prepend(...head);tr.append(board)}t.append(tr)})});
  $('people').replaceChildren(t,el('small',$('admin').hidden?'Mở ổ khóa quản trị để sửa hạng.':'Bấm vào ô hạng để sửa.'));
 }
 // Tìm vận động viên theo tên, năm sinh, hạng (không dấu vẫn tìm được)
@@ -364,7 +373,7 @@ function paintHits(){
 function alignCols(){
  document.querySelectorAll('#people table,#fres table').forEach(t=>{
   const head=[...t.rows[0].cells].map(c=>c.textContent);
-  [...t.rows].forEach(tr=>{const skip=head.length-tr.cells.length;[...tr.cells].forEach((c,i)=>{const h=head[i+skip]||'';c.classList.toggle('mid',h!=='Tên VĐV');c.classList.toggle('hang',h.startsWith('Hạng'))})});
+  const span=[];[...t.rows].forEach(tr=>{let col=0;[...tr.cells].forEach(c=>{while(span[col]>0)span[col++]--;const h=head[col]||'';span[col++]=c.rowSpan-1;c.classList.toggle('mid',h!=='Tên VĐV');c.classList.toggle('hang',h.startsWith('Hạng'))});while(col<head.length){if(span[col]>0)span[col]--;col++}});
  });
 }
 ['people','fres'].forEach(id=>new MutationObserver(alignCols).observe($(id),{childList:true,subtree:true}));
@@ -387,6 +396,33 @@ const pending=()=>{const done=new Set(sgroups.flat().map(low));return singles().
 function singlesUI(){
  if(pview==='single')people();
 }
+// Đọc danh sách từ .txt, .csv, .doc, .docx và đổi bảng mã tiếng Việt cũ sang Unicode
+const LEGACY={"vni": "AØ=À AÙ=Á AÂ=Â AÕ=Ã EØ=È EÙ=É EÂ=Ê OØ=Ò OÙ=Ó OÂ=Ô OÕ=Õ UØ=Ù UÙ=Ú YÙ=Ý aø=à aù=á aâ=â aõ=ã eø=è eù=é eâ=ê oø=ò où=ó oâ=ô oõ=õ uø=ù uù=ú yù=ý AÊ=Ă Ñ=Đ Ó=Ĩ UÕ=Ũ Ô=Ơ Ö=Ư aê=ă ñ=đ ó=ĩ uõ=ũ ô=ơ ö=ư AÏ=Ạ AÛ=Ả AÁ=Ấ AÀ=Ầ AÅ=Ẩ AÃ=Ẫ AÄ=Ậ AÉ=Ắ AÈ=Ằ AÚ=Ẳ AÜ=Ẵ AË=Ặ EÏ=Ẹ EÛ=Ẻ EÕ=Ẽ EÁ=Ế EÀ=Ề EÅ=Ể EÃ=Ễ EÄ=Ệ Æ=Ỉ Ò=Ị OÏ=Ọ OÛ=Ỏ OÁ=Ố OÀ=Ồ OÅ=Ổ OÃ=Ỗ OÄ=Ộ ÔÙ=Ớ ÔØ=Ờ ÔÛ=Ở ÔÕ=Ỡ ÔÏ=Ợ UÏ=Ụ UÛ=Ủ ÖÙ=Ứ ÖØ=Ừ ÖÛ=Ử ÖÕ=Ữ ÖÏ=Ự YØ=Ỳ Î=Ỵ Ë=Ỷ Ì=Ỹ aï=ạ aû=ả aá=ấ aà=ầ aå=ẩ aã=ẫ aä=ậ aé=ắ aè=ằ aú=ẳ aü=ẵ aë=ặ eï=ẹ eû=ẻ eõ=ẽ eá=ế eà=ề eå=ể eã=ễ eä=ệ æ=ỉ ò=ị oï=ọ oû=ỏ oá=ố oà=ồ oå=ổ oã=ỗ oä=ộ ôù=ớ ôø=ờ ôû=ở ôõ=ỡ ôï=ợ uï=ụ uû=ủ öù=ứ öø=ừ öû=ử öõ=ữ öï=ự yø=ỳ î=ỵ ë=ỷ ì=ỹ", "tcvn": "¢=Â £=Ê ¤=Ô µ=à ¸=á ©=â ·=ã Ì=è Ð=é ª=ê ×=ì Ý=í ß=ò ã=ó «=ô â=õ ï=ù ó=ú ¡=Ă §=Đ ¥=Ơ ¦=Ư ¨=ă ®=đ Ü=ĩ ò=ũ ¬=ơ \u00ad=ư ¢Ê=Ấ ¢Ç=Ầ ¢È=Ẩ ¢É=Ẫ ¢Ë=Ậ ¡¾=Ắ ¡»=Ằ ¡¼=Ẳ ¡½=Ẵ ¡Æ=Ặ £Õ=Ế £Ò=Ề £Ó=Ể £Ô=Ễ £Ö=Ệ ¤è=Ố ¤å=Ồ ¤æ=Ổ ¤ç=Ỗ ¤é=Ộ ¥í=Ớ ¥ê=Ờ ¥ë=Ở ¥ì=Ỡ ¥î=Ợ ¦ø=Ứ ¦õ=Ừ ¦ö=Ử ¦÷=Ữ ¦ù=Ự ¹=ạ ¶=ả Ê=ấ Ç=ầ È=ẩ É=ẫ Ë=ậ ¾=ắ »=ằ ¼=ẳ ½=ẵ Æ=ặ Ñ=ẹ Î=ẻ Ï=ẽ Õ=ế Ò=ề Ó=ể Ô=ễ Ö=ệ Ø=ỉ Þ=ị ä=ọ á=ỏ è=ố å=ồ æ=ổ ç=ỗ é=ộ í=ớ ê=ờ ë=ở ì=ỡ î=ợ ô=ụ ñ=ủ ø=ứ õ=ừ ö=ử ÷=ữ ù=ự ú=ỳ þ=ỵ û=ỷ ü=ỹ"};
+const esc=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const converter=pairs=>{const m=new Map(pairs.split(' ').map(p=>p.split('=')));const re=new RegExp([...m.keys()].sort((a,b)=>b.length-a.length).map(esc).join('|'),'g');return t=>t.replace(re,x=>m.get(x))};
+const toUni={vni:converter(LEGACY.vni),tcvn:converter(LEGACY.tcvn)};
+const isUni=t=>/[\u1EA0-\u1EF9ăĂđĐơƠưƯ]/.test(t);
+const legacyOf=t=>isUni(t)?'':/[øûïåäüëñÑÖö]|[aeoAEO]â|[aA]ê/.test(t)?'vni':/\p{L}[µ¸©¨®ª«¬\xad¹¶»¼½]|[µ¸©¨®«¬¹¶»¼½§¡¢£¤¥¦]\p{L}/u.test(t)?'tcvn':'';
+function fixRows(rows){
+ let kind='';for(const r of rows)for(const c of r){kind=legacyOf(c.normalize('NFC'));if(kind)break}
+ rows.forEach(r=>r.forEach((c,i)=>{c=c.normalize('NFC');r[i]=kind&&!isUni(c)?toUni[kind](c).normalize('NFC'):c}));
+ return rows;
+}
+const splitLine=l=>l.includes('\t')?l.split('\t'):l.split(/\s*[;|,]\s*|\s+[-–]\s+|\s{2,}/);
+function decodeText(b){
+ const as=e=>new TextDecoder(e).decode(b);
+ if(b[0]===255&&b[1]===254)return as('utf-16le');
+ if(b[0]===254&&b[1]===255)return as('utf-16be');
+ const head=b.subarray(0,400);let odd=0,even=0;head.forEach((x,i)=>{if(!x)i%2?odd++:even++});
+ if(odd+even>head.length/20)return as(odd>even?'utf-16le':'utf-16be');
+ try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){}
+ const raw=as('windows-1252');return legacyOf(raw)?raw:as('windows-1258');
+}
+const textRows=t=>t.split(/\r\n|\r|\n/).filter(l=>l.trim()).map(splitLine);
+async function inflate(bytes){
+ try{return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())}
+ catch(e){return (await import('https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm')).inflateSync(bytes)}
+}
 async function docxRows(buf){
  const v=new DataView(buf);let e=buf.byteLength-22;
  while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
@@ -396,57 +432,203 @@ async function docxRows(buf){
   const len=v.getUint16(p+28,true),name=new TextDecoder().decode(new Uint8Array(buf,p+46,len));
   if(name==='word/document.xml'){
    const o=v.getUint32(p+42,true),start=o+30+v.getUint16(o+26,true)+v.getUint16(o+28,true);
-   let data=new Blob([new Uint8Array(buf,start,v.getUint32(p+20,true))]).stream();
-   if(v.getUint16(p+10,true))data=data.pipeThrough(new DecompressionStream('deflate-raw'));
-   const xml=new DOMParser().parseFromString(await new Response(data).text(),'application/xml'),W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
-   const text=n=>[...n.getElementsByTagNameNS(W,'*')].map(x=>x.localName==='t'?x.textContent:x.localName==='tab'&&x.parentNode.localName==='r'?'\t':x.localName==='br'?'\n':'').join('');
-   const rows=[];
-   for(const b of xml.getElementsByTagNameNS(W,'body')[0].children){
-    if(b.localName==='tbl')for(const tr of b.getElementsByTagNameNS(W,'tr'))rows.push([...tr.getElementsByTagNameNS(W,'tc')].map(text));
-    else if(b.localName==='p')text(b).split('\n').forEach(l=>rows.push(l.split('\t')));
-   }
+   let data=new Uint8Array(buf,start,v.getUint32(p+20,true));
+   if(v.getUint16(p+10,true))data=await inflate(data);
+   const xml=new DOMParser().parseFromString(new TextDecoder().decode(data),'application/xml'),W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+   const text=n=>[...n.getElementsByTagNameNS(W,'*')].map(x=>x.localName==='t'?x.textContent:x.localName==='tab'&&x.parentNode.localName==='r'?'\t':x.localName==='br'?'\n':x.localName==='p'?'\n':'').join('');
+   const rows=[];let table=0;
+   const walk=n=>{for(const b of n.children){
+    if(b.localName==='tbl'){table++;for(const tr of b.getElementsByTagNameNS(W,'tr')){const tcs=[...tr.getElementsByTagNameNS(W,'tc')],r=tcs.flatMap(c=>{const g=c.getElementsByTagNameNS(W,'gridSpan')[0];return [text(c).trim(),...Array(Math.max(0,(g?+g.getAttributeNS(W,'val'):1)-1)).fill('')]});r.table=table;r.merged=tcs.length===1;rows.push(r)}}
+    else if(b.localName==='p')text(b).split('\n').forEach(l=>{if(l.trim())rows.push(splitLine(l))});
+    else walk(b);
+   }};
+   walk(xml.getElementsByTagNameNS(W,'body')[0]);
    return rows;
   }
   p+=46+len+v.getUint16(p+30,true)+v.getUint16(p+32,true);
  }
  throw 0;
 }
+// File Word đời cũ (.doc)
+function docRows(buf){
+ const v=new DataView(buf),u32=o=>v.getUint32(o,true),size=1<<v.getUint16(30,true),sector=n=>new Uint8Array(buf,(n+1)*size,Math.min(size,buf.byteLength-(n+1)*size));
+ const join=a=>{const out=new Uint8Array(a.reduce((s,x)=>s+x.length,0));let p=0;a.forEach(x=>{out.set(x,p);p+=x.length});return out};
+ const ints=b=>Array.from({length:b.length>>2},(_,i)=>new DataView(b.buffer,b.byteOffset).getUint32(i*4,true));
+ const difat=Array.from({length:109},(_,i)=>u32(76+i*4));
+ for(let s=u32(68),k=u32(72);k>0&&s<0xfffffffa;k--){const a=ints(sector(s));s=a.pop();difat.push(...a)}
+ const fat=difat.slice(0,u32(44)).flatMap(s=>ints(sector(s)));
+ const chain=(s,table,get)=>{const a=[];for(let i=0;s<0xfffffffa&&i<=table.length;i++,s=table[s])a.push(get(s));return join(a)};
+ const dir=chain(u32(48),fat,sector),dv=new DataView(dir.buffer),entries={};let root;
+ for(let o=0;o+128<=dir.length;o+=128){
+  const name=new TextDecoder('utf-16le').decode(dir.subarray(o,o+Math.max(0,dv.getUint16(o+64,true)-2))),e={start:dv.getUint32(o+116,true),len:dv.getUint32(o+120,true)};
+  if(dir[o+66]===5)root=e;else if(dir[o+66]===2)entries[name]=e;
+ }
+ const stream=name=>{const e=entries[name];if(!e)throw 0;
+  if(e.len>=u32(56))return chain(e.start,fat,sector).subarray(0,e.len);
+  const mini=chain(root.start,fat,sector),mfat=ints(chain(u32(60),fat,sector));
+  return chain(e.start,mfat,s=>mini.subarray(s*64,s*64+64)).subarray(0,e.len)};
+ const wd=stream('WordDocument'),w=new DataView(wd.buffer,wd.byteOffset),flags=w.getUint16(10,true);
+ if(flags&0x100)throw 0;
+ const tb=stream(flags&0x200?'1Table':'0Table'),t=new DataView(tb.buffer,tb.byteOffset);
+ let p=w.getUint32(0x1a2,true);while(tb[p]===1)p+=3+t.getUint16(p+1,true);
+ if(tb[p]!==2)throw 0;
+ const n=(t.getUint32(p+1,true)-4)/12,cp=p+5,pcd=cp+(n+1)*4;let text='';
+ for(let i=0;i<n;i++){
+  const len=t.getUint32(cp+i*4+4,true)-t.getUint32(cp+i*4,true),fc=t.getUint32(pcd+i*8+2,true),one=fc&0x40000000,at=one?(fc&0x3fffffff)/2:fc;
+  text+=new TextDecoder(one?'windows-1252':'utf-16le').decode(wd.subarray(at,at+len*(one?1:2)));
+ }
+ text=text.slice(0,w.getUint32(0x4c,true)).replace(/\x13[^\x14\x15]*\x14?|\x15/g,'').replace(/\x0b/g,' ');
+ // Ô kết thúc bằng \x07, cuối hàng có thêm một \x07; đoạn thường kết thúc bằng \r
+ const parts=text.split('\x07'),rows=[],para=a=>a.forEach(l=>{if(l.trim())rows.push(splitLine(l))});
+ let i=0,cols=0,table=0;
+ while(i<parts.length-1){
+  if(!cols||parts[i].includes('\r')){const lines=parts[i].split('\r');parts[i]=lines.pop();para(lines);if(lines.length||!cols){table++;cols=0}}
+  let end=cols&&parts[i+cols]===''?i+cols:parts.indexOf('',i+1);
+  if(end<0)end=parts.length-1;
+  if(!cols)cols=end-i;
+  const r=parts.slice(i,end).map(c=>c.replace(/\r/g,'\n').trim());r.table=table;r.merged=r.length===1;rows.push(r);i=end+1;
+ }
+ para((parts[i]||'').split('\r'));
+ return rows;
+}
+async function fileRows(buf){
+ const b=new Uint8Array(buf);
+ if(b[0]===0x50&&b[1]===0x4b)return fixRows(await docxRows(buf));
+ if(b[0]===0xd0&&b[1]===0xcf)return fixRows(docRows(buf));
+ const t=decodeText(b);
+ if(t.startsWith('{\\rtf'))throw 0;
+ if(/^\s*<(!doctype|html|meta|table)/i.test(t))return fixRows([...new DOMParser().parseFromString(t,'text/html').querySelectorAll('tr')].map(tr=>[...tr.cells].map(c=>c.textContent.trim())));
+ return fixRows(textRows(t));
+}
 function readPlayers(rows){
- let col={};const out=[],seen=new Set([...teams(),...singles()].map(low));let skipped=0;
+ const seen=new Set([...teams(),...singles()].map(low)),out=[];let skipped=0,col=null;
+ const clean=r=>r.map(x=>x.trim().replace(/\s+/g,' '));
+ const header=r=>{
+  const h=clean(r).map(plain),at=re=>h.findIndex(x=>x.length<40&&re.test(x));
+  const dem=at(/^(ho( va)?( ten)? ?(dem|lot)|ho)$/),ten=at(/^ten$/);
+  const n=dem>=0&&ten>=0?ten:at(/^(ho (va )?ten|ten( vdv| van dong vien)?|van dong vien|vdv)($| ?\(| vdv| van dong)/);
+  return n<0?null:{n,dem:n===ten?dem:-1,year:at(/nam sinh|ngay sinh/),rank:at(/^hang/),cccd:at(/cccd|can cuoc/),phone:at(/sdt|dien thoai|phone/)};
+ };
+ // Có dòng tiêu đề thì bỏ phần phía trên và phần chữ ngoài bảng
+ const first=rows.findIndex(header);
+ if(first>=0){const table=rows[first].table,width=rows[first].length;rows=rows.slice(first).filter(r=>!table||r.table===table||(r.table&&r.length===width))}
  for(const raw of rows){
-  const c=raw.map(x=>x.trim().replace(/\s+/g,' ')),h=c.map(plain),at=re=>h.findIndex(x=>re.test(x));
-  const head=at(/^(ho (va )?ten|ten( vdv| van dong vien)?|van dong vien|vdv)$/);
-  if(head>=0){col={n:head,year:at(/^nam sinh/),rank:at(/^hang/),cccd:at(/cccd|can cuoc/),phone:at(/sdt|dien thoai|phone/)};continue}
-  const name=(col.n>=0?c[col.n]||'':c.find(x=>/\p{L}{2}/u.test(x))||'').replace(/^(\d+\s*[.)\-:\/]?|[-•*+])\s*/,'').slice(0,80);
+  const h=header(raw);if(h){col=h;continue}
+  const c=clean(raw);let name,year='',rank='',cccd='',phone='';
+  if(col){
+   name=[col.dem>=0?c[col.dem]:'',c[col.n]].filter(Boolean).join(' ');
+   [year,rank,cccd,phone]=[col.year,col.rank,col.cccd,col.phone].map(i=>c[i]||'');
+   year=(year.match(/(19|20)\d\d/)||[year])[0];
+  }else{
+   name=c.find(x=>/\p{L}{2}/u.test(x))||'';
+   for(const x of c.filter(x=>x!==name)){
+    if(/^(19|20)\d\d$/.test(x))year=x;else if(/^\d{12}$/.test(x))cccd=x;else if(/^(0|\+84)[\d .]{8,12}$/.test(x))phone=x;else if(/\p{L}/u.test(x)&&x.length<=12)rank=x.replace(/^hạng\s*/i,'');
+   }
+   const m=name.match(/^(.*?\p{L}.*?)\s+((19|20)\d\d)\b\s*(.*)$/u);if(m){name=m[1];year=m[2];rank=rank||m[4].replace(/^hạng\s*/i,'')}
+  }
+  name=name.replace(/^(\d+\s*[.)\-:\/]?|[-•*+])\s*/,'').slice(0,80);
   if(!name||/^(danh sach|stt\b)/.test(plain(name)))continue;
   if(seen.has(low(name))){skipped++;continue}
-  seen.add(low(name));out.push({n:name,year:c[col.year]||'',rank:c[col.rank]||'',cccd:c[col.cccd]||'',phone:c[col.phone]||''});
+  seen.add(low(name));out.push({n:name,year,rank,cccd,phone});
  }
  return {out,skipped};
 }
+// Nhập đồng đội: đọc bảng kẻ theo cột; ô tên đội gộp hoặc để trống thì lấy tên đội ở hàng trên
+function readTeams(rows){
+ const lines=x=>x.split('\n').map(t=>t.trim().replace(/\s+/g,' ')).filter(Boolean),one=x=>lines(x||'').join(' ');
+ const header=r=>{
+  const h=r.map(x=>plain(one(x))),all=re=>h.map((x,i)=>x.length<40&&re.test(x)?i:-1).filter(i=>i>=0),at=re=>all(re)[0]??-1;
+  let team=at(/^(ten )?(doi|clb|cau lac bo)($| )/);if(team<0)team=at(/^(ten )?don vi/);
+  const dem=at(/^(ho( va)?( ten)? ?(dem|lot)|ho)$/),ten=at(/^ten$/);
+  const players=dem>=0&&ten>=0?[ten]:all(/^(ten |ho (va )?ten )?(vdv|van dong vien|thanh vien)( |\d|$|\()|^ho (va )?ten($| |\d|\()|^ten$/).filter(i=>i!==team);
+  return players.length?{team,players,dem:players[0]===ten?dem:-1,year:at(/nam sinh|ngay sinh/),rank:at(/^hang/),cccd:at(/cccd|can cuoc/),phone:at(/sdt|dien thoai|phone/),titles:r.map(one)}:null;
+ };
+ const first=rows.findIndex(header);
+ if(first<0)return {teams:[],skipped:0,ignored:[],noHeader:true};
+ const table=rows[first].table,width=rows[first].length;
+ rows=rows.slice(first).filter(r=>!table||r.table===table||(r.table&&r.length===width));
+ const found=new Map();let col,team='';
+ for(const r of rows){
+  const h=header(r);if(h){col=h;continue}
+  const filled=r.map(one).filter(Boolean);
+  if(!filled.length)continue;
+  if(filled.length===1&&(r.merged||/^đội(\s|\d|:|$)/i.test(filled[0]))){team=filled[0].replace(/^(tên )?đội\s*:\s*/i,'');continue}
+  if(col.team>=0&&one(r[col.team]))team=one(r[col.team]);
+  const name=team.slice(0,80);if(!name)continue;
+  const values=k=>lines(r[col[k]]||''),[years,ranks,cccds,phones]=['year','rank','cccd','phone'].map(values);
+  const people=col.players.flatMap(i=>lines(r[i]||'').flatMap(t=>t.split(/\s*;\s*/)));
+  people.forEach((p,i)=>{
+   const n=[col.dem>=0?one(r[col.dem]):'',p].filter(Boolean).join(' ').replace(/^(\d+\s*[.)\-:\/]?|[-•*+])\s*/,'').slice(0,80);
+   if(!n||/^(danh sach|stt\b|nguoi lap)/.test(plain(n)))return;
+   const y=years[i]||'';
+   if(!found.has(low(name)))found.set(low(name),{name,vdv:[]});
+   found.get(low(name)).vdv.push({n,year:(y.match(/(19|20)\d\d/)||[y])[0],rank:ranks[i]||(ranks.length===1?ranks[0]:''),cccd:cccds[i]||'',phone:phones[i]||''});
+  });
+ }
+ const taken=new Set([...teams(),...singles()].map(low)),list=[...found.values()],fresh=list.filter(t=>!taken.has(low(t.name)));
+ const used=new Set(col?[col.team,col.dem,...col.players,col.year,col.rank,col.cccd,col.phone]:[]);
+ return {teams:fresh,skipped:list.length-fresh.length,ignored:col?col.titles.filter((t,i)=>t&&!used.has(i)&&plain(t)!=='stt'&&plain(t)!=='tt'):[]};
+}
+function previewTeams(found){
+ const {teams:list,skipped,ignored,noHeader}=found,n=list.length,ok=el('button','Thêm '+n+' đội'),no=el('button','Hủy'),box=el('div');
+ box.style.cssText='overflow:auto;max-height:55vh';ok.disabled=!n;no.onclick=()=>$('view').close();
+ if(n)box.append(table(['STT','Tên đội','Tên VĐV','Năm sinh','Hạng','CCCD','SĐT'],list.flatMap((t,k)=>t.vdv.map((v,i)=>[i?'':k+1,i?'':t.name,v.n,v.year,v.rank,v.cccd,v.phone]))));
+ const note=noHeader?'Không thấy dòng tiêu đề. Bảng cần có các cột: Tên đội, Họ và tên, Năm sinh, Hạng, CCCD, SĐT.':!n&&!skipped?'Không thấy tên đội. Hãy thêm cột "Tên đội" vào bảng. Muốn nhập đánh đơn, hãy bấm biểu tượng một người trước.':[skipped?'Bỏ qua '+skipped+' đội đã có.':'Xem lại trước khi thêm.',ignored.length?'Không nhập cột: '+ignored.join(', ')+'.':''].join(' ');
+ ok.onclick=async()=>{
+  ok.disabled=true;let done=0;
+  try{for(const t of list){await window.addTeam(t.name,t.vdv);done++}say('Đã thêm '+done+' đội.')}
+  catch(e){say('Mới thêm được '+done+'/'+n+' đội. Hãy nhập lại file, đội đã có sẽ được bỏ qua.')}
+  $('view').close();listUI();render();showPlayers('team');
+ };
+ $('view').replaceChildren(el('h2','Nhập danh sách đồng đội'),el('p',note),box,ok,no);$('view').showModal();
+}
+window.addTeam=async(name,vdv)=>{
+ info=info.filter(r=>low(r.name)!==low(name)).concat({name,vdv});save('info',JSON.stringify(info));
+ $('list').value=[...teams(),name].join('\n');save('list',$('list').value);
+};
 window.addSingle=async v=>{
  info=info.filter(r=>low(r.name)!==low(v.n)).concat({name:v.n,vdv:[v],single:true});save('info',JSON.stringify(info));
 };
-window.drawSingle=async(name,g)=>{sgroups[g].push(name);save('sgroups',JSON.stringify(sgroups))};
+window.drawSingle=async(name,g,one=true)=>{(one?sgroups:groups)[g].push(name);save(one?'sgroups':'groups',JSON.stringify(one?sgroups:groups))};
+// BTC bốc nhanh cả danh sách (chỉ quản trị)
+const waiting=one=>{const done=new Set((one?sgroups:groups).flat().map(low));return (one?singles():teams()).filter(n=>!done.has(low(n)))};
+$('btc').onclick=()=>{
+ if(busy||needAdmin())return;
+ for(const [id,one,text,unit] of [['bsingle',true,'Bốc danh sách Đơn','VĐV'],['bteams',false,'Bốc danh sách Đồng đội','đội']]){const n=waiting(one).length;$(id).textContent=text+' ('+n+' '+unit+')';$(id).disabled=!n}
+ $('askb').showModal();
+};
+$('bno').onclick=()=>$('askb').close();
+async function quickDraw(one){
+ $('askb').close();if(busy||needAdmin())return;
+ setBoard(one?'single':'team');
+ const G=one?sgroups:groups,list=waiting(one);
+ for(let i=list.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[list[i],list[j]]=[list[j],list[i]]}
+ busy=true;$('btc').disabled=$('draw').disabled=true;say('');let n=0,result='';
+ try{
+  for(const name of list){
+   const free=G.map((g,i)=>i).filter(i=>!full(i,G));
+   if(!free.length){result='Các bảng đã đủ, còn '+(list.length-n)+' chưa bốc.';break}
+   const min=Math.min(...free.map(i=>G[i].length)),ok=free.filter(i=>G[i].length===min),g=ok[Math.random()*ok.length|0];
+   await window.drawSingle(name,g,one);n++;render(name);$('now').textContent=name+' → Bảng '+letter(g);
+   await new Promise(res=>setTimeout(res,150));
+  }
+ }catch(e){result='Mới bốc được '+n+'/'+list.length+'. Hãy bấm lại để bốc tiếp.'}
+ busy=false;$('btc').disabled=$('draw').disabled=false;window.repaint?.();render();
+ say(result||'Đã bốc thăm xong '+n+(one?' VĐV.':' đội.'));
+}
+$('bsingle').onclick=()=>quickDraw(true);$('bteams').onclick=()=>quickDraw(false);
 $('sfile').onclick=()=>{
  if(busy||needAdmin())return;
- const i=el('input');i.type='file';i.accept='.txt,.docx';
+ const i=el('input');i.type='file';i.accept='.txt,.csv,.doc,.docx';
  i.onchange=async()=>{
   let found;
-  try{
-   const f=i.files[0],buf=await f.arrayBuffer(),b=new Uint8Array(buf);
-   if(/\.docx$/i.test(f.name))found=readPlayers(await docxRows(buf));
-   else{
-    if(!/\.txt$/i.test(f.name))throw 0;
-    const enc=b[0]===255&&b[1]===254?'utf-16le':b[0]===254&&b[1]===255?'utf-16be':'utf-8';
-    found=readPlayers(new TextDecoder(enc).decode(buf).split(/\r?\n/).map(l=>l.split('\t')));
-   }
-  }catch(e){return say('Không đọc được file. Hãy dùng file .txt (UTF-8) hoặc .docx.')}
+  try{const rows=await fileRows(await i.files[0].arrayBuffer());if(lmode==='team')return previewTeams(readTeams(rows));found=readPlayers(rows)}
+  catch(e){return say('Không đọc được file. Hãy mở bằng Word, chọn Lưu thành .docx rồi nhập lại.')}
   const {out,skipped}=found,list=el('ol'),ok=el('button','Thêm '+out.length+' VĐV'),no=el('button','Hủy');
-  out.forEach(v=>list.append(el('li',v.n)));ok.disabled=!out.length;no.onclick=()=>$('view').close();
+  out.forEach(v=>list.append(el('li',[v.n,v.year,v.rank&&'Hạng '+v.rank].filter(Boolean).join(' · '))));ok.disabled=!out.length;no.onclick=()=>$('view').close();
   ok.onclick=async()=>{
    ok.disabled=true;let n=0;
-   try{for(const v of out){await window.addSingle(v);n++}say('Đã thêm '+n+' VĐV. Bấm "Bốc thăm đánh đơn" để chia bảng.')}
+   try{for(const v of out){await window.addSingle(v);n++}say('Đã thêm '+n+' VĐV vào danh sách đơn.')}
    catch(e){say('Mới thêm được '+n+'/'+out.length+' VĐV. Hãy nhập lại file, người đã có sẽ được bỏ qua.')}
    $('view').close();render();
   };
@@ -698,6 +880,12 @@ const key=n=>'t_'+encodeURIComponent(low(n)).replace(/\./g,'%2E');
 const ref=(c,n)=>doc(db,c,key(n));
 let pub=[],names=[],draws=[],cfg={},adminSubs=[],isAdmin=false;
 const why=e=>e.code==='permission-denied'?'Máy chủ từ chối. Kiểm tra lại thông tin hoặc luật bảo mật.':'Chưa kết nối được máy chủ, hãy thử lại.';
+// Chỉ dựng lại ô nhập khi số bảng đổi; nếu không thì chỉ cập nhật giá trị, tránh mất con trỏ đang gõ
+function syncCaps(){
+ const inputs=[...$('caps').querySelectorAll('input')];
+ if(inputs.length!==groups.length+sgroups.length)return capsUI();
+ inputs.forEach(n=>{if(n!==document.activeElement)n.value=(n.dataset.key==='scaps'?scaps:caps)[n.dataset.i]||''});
+}
 function paintAll(){
  if(busy)return;
  const num=cfg.num||4,snum=cfg.snum||num;
@@ -711,7 +899,7 @@ function paintAll(){
  const split=single=>Array.from({length:single?snum:num},(_,g)=>sorted.filter(d=>d.group===g&&one.has(low(d.name))===single).map(d=>d.name));
  groups=split(false);sgroups=split(true);
  if(cfg.titles&&!isAdmin&&JSON.stringify(cfg.titles)!==JSON.stringify(T)){T=cfg.titles.map(t=>({...t}));titles()}
- render();if(!$('people').hidden)people();if(!$('admin').hidden){regs();if(!$('caps').contains(document.activeElement))capsUI()}
+ render();if(!$('people').hidden)people();if(!$('admin').hidden){regs();syncCaps()}
 }
 const watch=(target,fn)=>onSnapshot(target,s=>{fn(s);paintAll()},e=>say(why(e)));
 $('list').readOnly=true;info=[];codes=Object.create(null);
@@ -720,6 +908,11 @@ watch(doc(db,'config','main'),s=>cfg=s.data()||{});
 watch(collection(db,'names'),s=>{pub=s.docs.map(d=>d.data());names=pub.map(d=>d.name)});
 const publicInfo=v=>v.map(({n,year,rank,s})=>s?{n,year,rank,s}:{n,year,rank});
 window.repaint=paintAll;
+// Đội nhập từ file được lưu giống đội đăng ký online
+window.addTeam=async(name,vdv)=>{
+ const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789',code=[...crypto.getRandomValues(new Uint32Array(6))].map(n=>A[n%A.length]).join('');
+ const b=writeBatch(db);b.set(ref('names',name),{name,vdv:publicInfo(vdv)});b.set(ref('teams',name),{name,vdv});b.set(ref('codes',name),{name,code});await b.commit();
+};
 window.makeCode=async name=>{
  const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789',code=[...crypto.getRandomValues(new Uint32Array(6))].map(n=>A[n%A.length]).join('');
  await setDoc(ref('codes',name),{name,code});codes[low(name)]={name,code};
@@ -727,11 +920,11 @@ window.makeCode=async name=>{
 window.addSingle=async v=>{
  const b=writeBatch(db);b.set(ref('names',v.n),{name:v.n,vdv:publicInfo([v]),single:true});b.set(ref('teams',v.n),{name:v.n,vdv:[v],single:true});await b.commit();
 };
-window.drawSingle=async(name,g)=>{
+window.drawSingle=async(name,g,one=true)=>{
  let code=codes[low(name)]?.code;
  if(!code){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';code=[...crypto.getRandomValues(new Uint32Array(6))].map(n=>A[n%A.length]).join('');await setDoc(ref('codes',name),{name,code})}
  const b=writeBatch(db);b.set(ref('proofs',name),{code});b.set(ref('draws',name),{name,group:g,at:serverTimestamp()});await b.commit();
- sgroups[g].push(name);
+ (one?sgroups:groups)[g].push(name);
 };
 window.saveRank=r=>Promise.all([setDoc(ref('teams',r.name),{vdv:r.vdv},{merge:true}),setDoc(ref('names',r.name),{vdv:publicInfo(r.vdv)},{merge:true})]).catch(x=>msg(why(x)));
 function backfill(){for(const d of pub){if(d.vdv)continue;const t=info.find(x=>low(x.name)===low(d.name));if(!t||!t.vdv)continue;d.vdv=publicInfo(t.vdv);setDoc(ref('names',d.name),{vdv:d.vdv},{merge:true}).catch(x=>msg(why(x)))}}
@@ -818,7 +1011,14 @@ const serverNum=(id,single)=>async()=>{
  }catch(x){say(why(x))}
 };
 $('num').onchange=serverNum('num',false);$('snum').onchange=serverNum('snum',true);
-$('caps').addEventListener('change',()=>push({caps:Array.from({length:groups.length},(_,i)=>caps[i]||0),scaps:Array.from({length:sgroups.length},(_,i)=>scaps[i]||0)}));
+const capsData=()=>({caps:Array.from({length:groups.length},(_,i)=>caps[i]||0),scaps:Array.from({length:sgroups.length},(_,i)=>scaps[i]||0)});
+// ghi vào cfg ngay để lần vẽ lại không trả về số cũ trong lúc chờ máy chủ
+const pushCaps=async()=>{const data=capsData();cfg={...cfg,...data};try{await setDoc(doc(db,'config','main'),data,{merge:true});return true}catch(x){msg(why(x));return false}};
+$('caps').addEventListener('change',pushCaps);
+$('bsave').addEventListener('click',async()=>{
+ if(busy||!isAdmin||$('admin').hidden)return;
+ if(await pushCaps()){render();msg('Đã lưu số tối đa mỗi bảng.');say('Đã lưu.')}
+});
 $('yes').onclick=async()=>{
  $('ask').close();
  try{for(const d of draws){const b=writeBatch(db);b.delete(ref('draws',d.name));b.delete(ref('proofs',d.name));await b.commit()}$('now').textContent='';msg('Đã xóa kết quả.')}catch(x){msg(why(x))}
